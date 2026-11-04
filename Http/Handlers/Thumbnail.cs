@@ -222,11 +222,6 @@ namespace net.vieapps.Services.Files
 			{
 				await context.WriteAsync(await generateTask.ConfigureAwait(false), isNoThumbnailImage ? fileInfo.GetMimeType() : $"image/{format}".ToLower(), null, eTag, lastModified, cacheControl, default, headers, correlationID, cancellationToken).ConfigureAwait(false);
 			}
-			catch (SixLabors.ImageSharp.UnknownImageFormatException ex)
-			{
-				await context.WriteLogsAsync(this.Logger, "Thumbnails", $"Unknown format of thumbnail image\r\n- Path: {fileInfo.FullName}\r\n- URL: {requestURL}\r\n- ETag: {eTag}", ex).ConfigureAwait(false);
-				asReplacement = true;
-			}
 			catch (Exception ex)
 			{
 				await context.WriteLogsAsync(this.Logger, "Thumbnails", $"Error occurred while showing a thumbnail image\r\n- Path: {fileInfo.FullName}\r\n- URL: {requestURL}\r\n- ETag: {eTag}", ex).ConfigureAwait(false);
