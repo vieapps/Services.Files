@@ -120,7 +120,7 @@ namespace net.vieapps.Services.Files
 		{
 			var stopwatch = Stopwatch.StartNew();
 			this.Statistics.RpcEntered();
-			await this.WriteLogsAsync(requestInfo, $"Begin request ({requestInfo.Verb} {requestInfo.GetURI()})").ConfigureAwait(false);
+			this.WriteServiceLog(requestInfo, $"Begin request ({requestInfo.Verb} {requestInfo.GetURI()})");
 			try
 			{
 				// verify the request
@@ -192,9 +192,9 @@ namespace net.vieapps.Services.Files
 						break;
 				}
 				stopwatch.Stop();
-				await this.WriteLogsAsync(requestInfo, $"Success response - Execution times: {stopwatch.GetElapsedTimes()}").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Success response - Execution times: {stopwatch.GetElapsedTimes()}");
 				if (this.IsDebugResultsEnabled)
-					await this.WriteLogsAsync(requestInfo, (requestInfo.TryGetParameter("x-request", out var xrequest) ? $"- Request (Encoded): {xrequest}\r\n" : "") + $"- Request (JSON): {requestInfo.ToString(this.JsonFormat)}\r\n- Response (JSON): {json?.ToString(this.JsonFormat)}").ConfigureAwait(false);
+					this.WriteServiceLog(requestInfo, (requestInfo.TryGetParameter("x-request", out var xrequest) ? $"- Request (Encoded): {xrequest}\r\n" : "") + $"- Request (JSON): {requestInfo.ToString(this.JsonFormat)}\r\n- Response (JSON): {json?.ToString(this.JsonFormat)}");
 				return json;
 			}
 			catch (RepositoryOperationException ex)
@@ -255,7 +255,7 @@ namespace net.vieapps.Services.Files
 			var isLogRequest = requestInfo.ContainsKey("x-logs");
 			var isDebugLogEnabled = this.IsDebugLogEnabled || isLogRequest;
 			if (isDebugLogEnabled)
-				await this.WriteLogsAsync(requestInfo, $"Start to search thumbnail images ({requestInfo.GetHeaderParameter("x-origin")})\r\n- Object IDs: {objectID ?? objectIDs?.Join(", ")}\r\n- Header: {requestInfo.Header.ToJson()}\r\n- Query: {requestInfo.Query.ToJson()}\"").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Start to search thumbnail images ({requestInfo.GetHeaderParameter("x-origin")})\r\n- Object IDs: {objectID ?? objectIDs?.Join(", ")}\r\n- Header: {requestInfo.Header.ToJson()}\r\n- Query: {requestInfo.Query.ToJson()}\"");
 
 			// get cached
 			JToken json = null;
@@ -343,10 +343,10 @@ namespace net.vieapps.Services.Files
 					await (json as JObject).ForEachAsync(kvp => Utility.Cache.SetAsync($"{kvp.Key}:thumbnails", kvp.Value.ToString(Formatting.None), cancellationToken)).ConfigureAwait(false);
 				}
 				if (isDebugLogEnabled)
-					await this.WriteLogsAsync(requestInfo, $"Thumbnail images were built ({requestInfo.GetHeaderParameter("x-origin")}) => {json}").ConfigureAwait(false);
+					this.WriteServiceLog(requestInfo, $"Thumbnail images were built ({requestInfo.GetHeaderParameter("x-origin")}) => {json}");
 			}
 			else if (isDebugLogEnabled)
-				await this.WriteLogsAsync(requestInfo, $"Cached of thumbnail images was found ({requestInfo.GetHeaderParameter("x-origin")}) => {json}").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Cached of thumbnail images was found ({requestInfo.GetHeaderParameter("x-origin")}) => {json}");
 
 			// thumbnails of one object
 			if (json is JArray)
@@ -367,7 +367,7 @@ namespace net.vieapps.Services.Files
 
 			// response
 			if (isDebugLogEnabled)
-				await this.WriteLogsAsync(requestInfo, $"Complete search for thumbnail images ({requestInfo.GetHeaderParameter("x-origin")}) => {json}").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Complete search for thumbnail images ({requestInfo.GetHeaderParameter("x-origin")}) => {json}");
 
 			return json;
 		}
@@ -608,7 +608,7 @@ namespace net.vieapps.Services.Files
 			var isForceCache = requestInfo.ContainsKey("x-force-cache");
 			var isDebugLogEnabled = this.IsDebugLogEnabled || requestInfo.ContainsKey("x-logs");
 			if (isDebugLogEnabled)
-				await this.WriteLogsAsync(requestInfo, $"Start to search attachments ({requestInfo.GetHeaderParameter("x-origin")})\r\n- Object IDs: {objectID ?? objectIDs?.Join(", ")}\r\n- Info: {requestInfo.Header.ToJson()}").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Start to search attachments ({requestInfo.GetHeaderParameter("x-origin")})\r\n- Object IDs: {objectID ?? objectIDs?.Join(", ")}\r\n- Info: {requestInfo.Header.ToJson()}");
 
 			// get cached
 			JToken json = null;
@@ -653,10 +653,10 @@ namespace net.vieapps.Services.Files
 					await (json as JObject).ForEachAsync(kvp => Utility.Cache.SetAsync($"{kvp.Key}:attachments", kvp.Value.ToString(Formatting.None), cancellationToken)).ConfigureAwait(false);
 				}
 				if (isDebugLogEnabled)
-					await this.WriteLogsAsync(requestInfo, $"Attachments were searched & built ({requestInfo.GetHeaderParameter("x-origin")}) => {json}").ConfigureAwait(false);
+					this.WriteServiceLog(requestInfo, $"Attachments were searched & built ({requestInfo.GetHeaderParameter("x-origin")}) => {json}");
 			}
 			else if (isDebugLogEnabled)
-				await this.WriteLogsAsync(requestInfo, $"Cached of attachments was found ({requestInfo.GetHeaderParameter("x-origin")}) => {json}").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Cached of attachments was found ({requestInfo.GetHeaderParameter("x-origin")}) => {json}");
 
 			// send update mesage
 			if (objectID != null)
@@ -669,7 +669,7 @@ namespace net.vieapps.Services.Files
 
 			// response
 			if (isDebugLogEnabled)
-				await this.WriteLogsAsync(requestInfo, $"Complete search for attachments ({requestInfo.GetHeaderParameter("x-origin")}) => {json}").ConfigureAwait(false);
+				this.WriteServiceLog(requestInfo, $"Complete search for attachments ({requestInfo.GetHeaderParameter("x-origin")}) => {json}");
 			return json;
 		}
 
@@ -1128,11 +1128,11 @@ namespace net.vieapps.Services.Files
 			}
 			catch (Exception ex)
 			{
-				await this.WriteLogsAsync(correlationID, this.Logger, "Cannot send a request to sync a file" + "\r\n" +
+				this.WriteServiceLog(correlationID, this.Logger, "Cannot send a request to sync a file" + "\r\n" +
 					$"- From: {this.NodeID}" + "\r\n" +
 					$"- To: {node}" + "\r\n" +
 					$"- File: {(directory.IsValidUUID() ? $"/{this.AttachmentsDirectory.Replace("\\", "/")}" : "")}/{directory}/{filename}"
-				, ex, this.ServiceName, "Synchronizers").ConfigureAwait(false);
+				, ex, this.ServiceName, "Synchronizers");
 			}
 		}
 
@@ -1184,7 +1184,7 @@ namespace net.vieapps.Services.Files
 			if (Directory.Exists(this.AvatarsDirectory))
 				syncCounter += await this.SendSyncRequestsAsync([this.AvatarsDirectory], lastWriteTime, true).ConfigureAwait(false);
 			if (syncCounter > 0)
-				await this.WriteLogsAsync(UtilityService.NewUUID, $"{syncCounter:###,###,###,###,##0} files were synced", null, this.ServiceName, "Synchronizers").ConfigureAwait(false);
+				this.WriteServiceLog(UtilityService.NewUUID, $"{syncCounter:###,###,###,###,##0} files were synced", null, this.ServiceName, "Synchronizers");
 		}
 
 		void ProcessSyncRequest(RequestInfo requestInfo)
@@ -1252,20 +1252,20 @@ namespace net.vieapps.Services.Files
 								}, this.CancellationToken).ConfigureAwait(false);
 							} while (read > 0);
 							stopwatch.Stop();
-							await this.WriteLogsAsync(requestInfo.CorrelationID, this.Logger, $"Sync a file successful - Execution times: {stopwatch.GetElapsedTimes()}" + "\r\n" +
+							this.WriteServiceLog(requestInfo.CorrelationID, this.Logger, $"Sync a file successful - Execution times: {stopwatch.GetElapsedTimes()}" + "\r\n" +
 								$"- From: {this.NodeID}" + "\r\n" +
 								$"- To: {node}" + "\r\n" +
 								$"- File: {(directory.IsValidUUID() ? $"{this.AttachmentsDirectory.Replace("\\", "/")}/" : "")}{directory}/{filename} ({fileInfo.Length:###,###,###,###,###,##0} bytes)"
-							, null, this.ServiceName, "Synchronizers").ConfigureAwait(false);
+							, null, this.ServiceName, "Synchronizers");
 						}
 					}
 					catch (Exception ex)
 					{
-						await this.WriteLogsAsync(requestInfo.CorrelationID, this.Logger, "Sync a file failed" + "\r\n" +
+						this.WriteServiceLog(requestInfo.CorrelationID, this.Logger, "Sync a file failed" + "\r\n" +
 							$"- From: {this.NodeID}" + "\r\n" +
 							$"- To: {node}" + "\r\n" +
 							$"- File: {(directory.IsValidUUID() ? $"{this.AttachmentsDirectory.Replace("\\", "/")}/" : "")}{directory}/{filename}"
-						, ex, this.ServiceName, "Synchronizers").ConfigureAwait(false);
+						, ex, this.ServiceName, "Synchronizers");
 					}
 				}).ConfigureAwait(false);
 			else
@@ -1357,11 +1357,11 @@ namespace net.vieapps.Services.Files
 					File.Delete(filePath);
 				}
 				catch { }
-				await this.WriteLogsAsync(requestInfo.CorrelationID, this.Logger, "Failed to process a request to sync a file" + "\r\n" +
+				this.WriteServiceLog(requestInfo.CorrelationID, this.Logger, "Failed to process a request to sync a file" + "\r\n" +
 					$"- From: {node}" + "\r\n" +
 					$"- To: {this.NodeID}" + "\r\n" +
 					$"- File: {(directory.IsValidUUID() ? $"/{this.AttachmentsDirectory.Replace("\\", "/")}" : "")}/{directory}/{filename}"
-				, ex, this.ServiceName, "Synchronizers").ConfigureAwait(false);
+				, ex, this.ServiceName, "Synchronizers");
 				throw;
 			}
 		}
@@ -1371,7 +1371,7 @@ namespace net.vieapps.Services.Files
 		public override async Task<JToken> SyncAsync(RequestInfo requestInfo, CancellationToken cancellationToken = default)
 		{
 			var stopwatch = Stopwatch.StartNew();
-			this.WriteLogs(requestInfo, $"Start sync ({requestInfo.Verb} {requestInfo.GetURI()})");
+			this.WriteServiceLog(requestInfo, $"Start sync ({requestInfo.Verb} {requestInfo.GetURI()})");
 			using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, this.CancellationToken);
 			try
 			{
@@ -1394,9 +1394,9 @@ namespace net.vieapps.Services.Files
 				}
 
 				stopwatch.Stop();
-				this.WriteLogs(requestInfo, $"Sync success - Execution times: {stopwatch.GetElapsedTimes()}");
+				this.WriteServiceLog(requestInfo, $"Sync success - Execution times: {stopwatch.GetElapsedTimes()}");
 				if (this.IsDebugResultsEnabled)
-					this.WriteLogs(requestInfo, $"- Request: {requestInfo.ToString(this.JsonFormat)}" + "\r\n" + $"- Response: {json?.ToString(this.JsonFormat)}");
+					this.WriteServiceLog(requestInfo, $"- Request: {requestInfo.ToString(this.JsonFormat)}" + "\r\n" + $"- Response: {json?.ToString(this.JsonFormat)}");
 				return json;
 			}
 			catch (Exception ex)
@@ -1519,11 +1519,11 @@ namespace net.vieapps.Services.Files
 					var uri = $"{Utility.FilesHttpURI}/prepare?x-correlation-id={correlationID}&x-node={this.NodeID}&x-signature={request.GetHMACSHA256(this.ValidationKey)}&x-request={request.Url64Encode()}{(writeLogs ? "&x-logs" : "")}{(data.Get("X-Only-WebP", false) ? "&x-only-webp" : "")}";
 					await new Uri(uri).FetchHttpAsync(this.CancellationToken).ConfigureAwait(false);
 					if (writeLogs)
-						await this.WriteLogsAsync(correlationID, $"Send a request to prepare cache successful - Execution times: {stopwatch.GetElapsedTimes()}\r\nURI: {uri}\r\nRequest: {request}", null, this.ServiceName, "Caches").ConfigureAwait(false);
+						this.WriteServiceLog(correlationID, $"Send a request to prepare cache successful - Execution times: {stopwatch.GetElapsedTimes()}\r\nURI: {uri}\r\nRequest: {request}", null, this.ServiceName, "Caches");
 				}
 				catch (Exception ex)
 				{
-					await this.WriteLogsAsync(correlationID, $"Error occurred while sending a request to prepare cache => {ex.Message}", ex, this.ServiceName, "Caches").ConfigureAwait(false);
+					this.WriteServiceLog(correlationID, $"Error occurred while sending a request to prepare cache => {ex.Message}", ex, this.ServiceName, "Caches");
 				}
 		}
 
@@ -1536,7 +1536,7 @@ namespace net.vieapps.Services.Files
 			var pageNumber = 0;
 			var totalRecords = await Attachment.CountAsync(null, filter, null, this.CancellationToken).ConfigureAwait(false);
 			var totalPages = (totalRecords, pageSize).GetTotalPages();
-			await this.WriteLogsAsync(correlationID, $"Start to prepare {totalRecords:###,###,##0} cache of image(s)", null, this.ServiceName, "Caches").ConfigureAwait(false);
+			this.WriteServiceLog(correlationID, $"Start to prepare {totalRecords:###,###,##0} cache of image(s)", null, this.ServiceName, "Caches");
 			while (pageNumber < totalPages)
 			{
 				pageNumber++;
@@ -1635,7 +1635,7 @@ namespace net.vieapps.Services.Files
 				}
 				catch (Exception ex)
 				{
-					await this.WriteLogsAsync(correlationID, $"Error occurred while rebuilding thumbnail image info [{message.Data.Get<string>("ObjectID")}] => {ex.Message}", ex, this.ServiceName, "Thumbnails").ConfigureAwait(false);
+					this.WriteServiceLog(correlationID, $"Error occurred while rebuilding thumbnail image info [{message.Data.Get<string>("ObjectID")}] => {ex.Message}", ex, this.ServiceName, "Thumbnails");
 				}
 
 			else if (message.Type.IsEquals("ClearCache"))
@@ -1648,7 +1648,7 @@ namespace net.vieapps.Services.Files
 				}
 				catch (Exception ex)
 				{
-					await this.WriteLogsAsync(correlationID, $"Error occurred while clear cache [{message.Data.Get<string>("ObjectID")}] => {ex.Message}", ex, this.ServiceName).ConfigureAwait(false);
+					this.WriteServiceLog(correlationID, $"Error occurred while clear cache [{message.Data.Get<string>("ObjectID")}] => {ex.Message}", ex, this.ServiceName, "Caches");
 				}
 
 			else if (message.Type.IsEquals("PrepareCache"))
@@ -1661,12 +1661,12 @@ namespace net.vieapps.Services.Files
 					{
 						this.IsPreparingCache = true;
 						if (writeLogs)
-							await this.WriteLogsAsync(correlationID, $"Send {numberOfMessagesInQueue} request(s) to prepare cache", null, this.ServiceName, "Caches").ConfigureAwait(false);
+							this.WriteServiceLog(correlationID, $"Send {numberOfMessagesInQueue} request(s) to prepare cache", null, this.ServiceName, "Caches");
 						await this.PrepareCacheAsync(correlationID).ConfigureAwait(false);
 						this.IsPreparingCache = false;
 					}
 					else if (writeLogs)
-						await this.WriteLogsAsync(correlationID, $"Update message to prepare cache successful [{numberOfMessagesInQueue}] => {message.Data}", null, this.ServiceName, "Caches").ConfigureAwait(false);
+						this.WriteServiceLog(correlationID, $"Update message to prepare cache successful [{numberOfMessagesInQueue}] => {message.Data}", null, this.ServiceName, "Caches");
 				}
 			}
 
