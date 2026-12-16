@@ -66,7 +66,7 @@ namespace net.vieapps.Services.Files
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(this.Logger, "Synchronizers", "Cannot send a request to sync a file" + "\r\n" +
+				Global.WriteServiceLog(this.Logger, "Synchronizers", "Cannot send a request to sync a file" + "\r\n" +
 					$"- From: {Global.NodeID}" + "\r\n" +
 					$"- To: {node}" + "\r\n" +
 					$"- Service: {serviceName}" + "\r\n" +
@@ -74,7 +74,7 @@ namespace net.vieapps.Services.Files
 					$"- File: {filename}" + "\r\n" +
 					$"- Temporary: {isTemporary}" + "\r\n" +
 					$"- Avatar: {isAvatar}"
-				, ex, Global.ServiceName, LogLevel.Error, correlationID).ConfigureAwait(false);
+				, ex, Global.ServiceName, LogLevel.Error, correlationID);
 			}
 		}
 
@@ -141,23 +141,23 @@ namespace net.vieapps.Services.Files
 						}, Global.CancellationToken).ConfigureAwait(false);
 					} while (read > 0);
 					stopwatch.Stop();
-					await Global.WriteLogsAsync(this.Logger, "Synchronizers", $"Sync a file successful - Execution times: {stopwatch.GetElapsedTimes()}" + "\r\n" +
+					Global.WriteServiceLog(this.Logger, "Synchronizers", $"Sync a file successful - Execution times: {stopwatch.GetElapsedTimes()}" + "\r\n" +
 						$"- From: {Global.NodeID}" + "\r\n" +
 						$"- To: {node}" + "\r\n" +
 						$"- Service: {serviceName}" + "\r\n" +
 						$"- System ID: {systemID}" + "\r\n" +
 						$"- File: {filePath} ({fileInfo.Length:###,###,###,###,###,##0} bytes)"
-					, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID).ConfigureAwait(false);
+					, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID);
 				}
 				catch (Exception ex)
 				{
-					await Global.WriteLogsAsync(this.Logger, "Synchronizers", "Sync a file failed" + "\r\n" +
+					Global.WriteServiceLog(this.Logger, "Synchronizers", "Sync a file failed" + "\r\n" +
 						$"- From: {Global.NodeID}" + "\r\n" +
 						$"- To: {node}" + "\r\n" +
 						$"- Service: {serviceName}" + "\r\n" +
 						$"- System ID: {systemID}" + "\r\n" +
 						$"- File: {filePath}"
-					, ex, Global.ServiceName, LogLevel.Error, requestInfo.CorrelationID).ConfigureAwait(false);
+					, ex, Global.ServiceName, LogLevel.Error, requestInfo.CorrelationID);
 				}
 			}
 
@@ -234,13 +234,13 @@ namespace net.vieapps.Services.Files
 					File.Delete(filePath);
 				}
 				catch { }
-				await Global.WriteLogsAsync(this.Logger, "Synchronizers", "Failed to process a sync request" + "\r\n" +
+				Global.WriteServiceLog(this.Logger, "Synchronizers", "Failed to process a sync request" + "\r\n" +
 					$"- From: {node}" + "\r\n" +
 					$"- To: {Global.NodeID}" + "\r\n" +
 					$"- Service: {serviceName}" + "\r\n" +
 					$"- System ID: {systemID}" + "\r\n" +
 					$"- File: {filePath}"
-				, ex, Global.ServiceName, LogLevel.Error, requestInfo.CorrelationID).ConfigureAwait(false);
+				, ex, Global.ServiceName, LogLevel.Error, requestInfo.CorrelationID);
 				throw;
 			}
 		}

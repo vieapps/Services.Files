@@ -211,7 +211,7 @@ namespace net.vieapps.Services.Files
 						: requestPath.IsStartsWith("file") || requestPath.IsStartsWith("download")
 							? "Downloads"
 							: requestPath.Replace(StringComparison.OrdinalIgnoreCase, ".ashx", "s");
-				await context.WriteLogsAsync(handler?.Logger, logName, $"Error occurred => {context.Request.Method} {context.GetRequestUri()}", ex, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+				context.WriteServiceLog(handler?.Logger, logName, $"Error occurred => {context.Request.Method} {context.GetRequestUri()}", ex, Global.ServiceName, LogLevel.Error);
 
 				if (context.Request.Method.IsEquals("POST"))
 					context.WriteError(handler?.Logger, ex, null, null, false);
@@ -245,19 +245,19 @@ namespace net.vieapps.Services.Files
 					{
 						var keys = await attachment.PrepareCacheAsync().ConfigureAwait(false);
 						if (isDebugLogEnabled)
-							await context.WriteLogsAsync(Global.Logger, "Caches", $"Prepare cache of a thumbnail successful - Execution times: {stopwatch.GetElapsedTimes()}\r\n- File: {attachment.GetFilePath()}\r\n- Keys: {keys.Where(key => !key.IsEndsWith(":time")).Join(", ")}").ConfigureAwait(false);
+							context.WriteServiceLog(Global.Logger, "Caches", $"Prepare cache of a thumbnail successful - Execution times: {stopwatch.GetElapsedTimes()}\r\n- File: {attachment.GetFilePath()}\r\n- Keys: {keys.Where(key => !key.IsEndsWith(":time")).Join(", ")}");
 					}
 					else if (!attachment.IsThumbnail && !attachment.IsWebP() && (forceCache || !await Global.Cache.ExistsAsync(attachment.GetCacheKey("webp"), Global.CancellationToken).ConfigureAwait(false)))
 					{
 						var keys = await attachment.PrepareCacheAsync(null).ConfigureAwait(false);
 						if (isDebugLogEnabled)
-							await context.WriteLogsAsync(Global.Logger, "Caches", $"Prepare cache of an attachment successful - Execution times: {stopwatch.GetElapsedTimes()}\r\n- File: {attachment.GetFilePath()}\r\n- Keys: {keys.Where(key => !key.IsEndsWith(":time")).Join(", ")}").ConfigureAwait(false);
+							context.WriteServiceLog(Global.Logger, "Caches", $"Prepare cache of an attachment successful - Execution times: {stopwatch.GetElapsedTimes()}\r\n- File: {attachment.GetFilePath()}\r\n- Keys: {keys.Where(key => !key.IsEndsWith(":time")).Join(", ")}");
 					}
 				}
 			}
 			catch (Exception ex)
 			{
-				await context.WriteLogsAsync(Global.Logger, "Caches", $"Error occurred while preparing cache of an image\r\n- URI: {context.GetRequestUri()}\r\n- Error: {ex.Message}", ex, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+				context.WriteServiceLog(Global.Logger, "Caches", $"Error occurred while preparing cache of an image\r\n- URI: {context.GetRequestUri()}\r\n- Error: {ex.Message}", ex, Global.ServiceName, LogLevel.Error);
 			}
 			await context.WriteAsync(new JObject { ["ID"] = context.GetCorrelationID() }, Newtonsoft.Json.Formatting.None, Global.CancellationToken).ConfigureAwait(false);
 		}
@@ -283,14 +283,14 @@ namespace net.vieapps.Services.Files
 					(
 						"messages.services.files",
 						message => Global.NodeID.IsEquals(message.ExcludedNodeID) ? Task.CompletedTask : Handler.ProcessInterCommunicateMessageAsync(message),
-						exception => Global.WriteLogsAsync(Global.Logger, null, $"Error occurred while fetching an inter-communicate message: {exception.Message}", exception)
+						exception => Global.WriteServiceLog(Global.Logger, null, $"Error occurred while fetching an inter-communicate message: {exception.Message}", exception)
 					);
 					Global.SecondaryInterCommunicateMessageUpdater?.Dispose();
 					Global.SecondaryInterCommunicateMessageUpdater = Router.IncomingChannel.Subscribe<CommunicateMessage>
 					(
 						"messages.services.apigateway",
 						message => Global.NodeID.IsEquals(message.ExcludedNodeID) ? Task.CompletedTask : Handler.ProcessAPIGatewayCommunicateMessageAsync(message),
-						exception => Global.WriteLogsAsync(Global.Logger, null, $"Error occurred while fetching an inter-communicate message of API Gateway: {exception.Message}", exception)
+						exception => Global.WriteServiceLog(Global.Logger, null, $"Error occurred while fetching an inter-communicate message of API Gateway: {exception.Message}", exception)
 					);
 				},
 				(sender, arguments) =>

@@ -50,11 +50,11 @@ namespace net.vieapps.Services.Files
 				data = await data.ConvertImageAsync("WebP", cancellationToken).ConfigureAwait(false);
 				stopwatch.Stop();
 				if (context.IsDebugLogEnabled())
-					await Global.WriteLogsAsync(this.Logger, "QRCodes", $"Generate QR Code successful: {value} - [Size: {size} - EC Level: {ecLevel}] - Execution times: {stopwatch.GetElapsedTimes()}").ConfigureAwait(false);
+					Global.WriteServiceLog(this.Logger, "QRCodes", $"Generate QR Code successful: {value} - [Size: {size} - EC Level: {ecLevel}] - Execution times: {stopwatch.GetElapsedTimes()}");
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(this.Logger, "QRCodes", $"Error occurred while generating the QR Code: {ex.Message}", ex).ConfigureAwait(false);
+				Global.WriteServiceLog(this.Logger, "QRCodes", $"Error occurred while generating the QR Code: {ex.Message}", ex);
 				data = await ex.GenerateImageAsync(size, size, "WebP", cancellationToken).ConfigureAwait(false);
 				cacheControl = "private, no-store, no-cache";
 			}

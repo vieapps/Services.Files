@@ -56,7 +56,7 @@ namespace net.vieapps.Services.Files
 			// validate the request
 			if (string.IsNullOrWhiteSpace(attachment.ID) || string.IsNullOrWhiteSpace(attachment.Filename))
 			{
-				await context.WriteLogsAsync(this.Logger, "Downloads", $"Invalid request segments\r\nOriginal:\r\n- {requestURI.GetRequestPathSegments().Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}\r\nNormalized:\r\n- {pathSegments.Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Downloads", $"Invalid request segments\r\nOriginal:\r\n- {requestURI.GetRequestPathSegments().Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}\r\nNormalized:\r\n- {pathSegments.Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}");
 				throw new InvalidRequestException();
 			}
 
@@ -91,7 +91,7 @@ namespace net.vieapps.Services.Files
 					Global.Statistics.L2Hit304();
 				}
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Downloads", $"Response to request with status code 304 to reduce traffic [{eTag} => {requestURI}]").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Downloads", $"Response to request with status code 304 to reduce traffic [{eTag} => {requestURI}]");
 				return;
 			}
 
@@ -103,7 +103,7 @@ namespace net.vieapps.Services.Files
 			// track
 			context.UpdateServerTiming("ngxPrepare", stepwatch.ElapsedMilliseconds);
 			if (isDebugLogEnabled)
-				await context.WriteLogsAsync(this.Logger, "Downloads", $"Start flush a WebP image => {requestURI}\r\nInfo: {attachment.ToJson()}").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Downloads", $"Start flush a WebP image => {requestURI}\r\nInfo: {attachment.ToJson()}");
 
 			// check cache
 			stepwatch.Restart();
@@ -118,7 +118,7 @@ namespace net.vieapps.Services.Files
 				if (!fileInfo.Exists)
 				{
 					if (isDebugLogEnabled)
-						await context.WriteLogsAsync(this.Logger, "Downloads", $"Not found: {requestURI} => {fileInfo.FullName}").ConfigureAwait(false);
+						context.WriteServiceLog(this.Logger, "Downloads", $"Not found: {requestURI} => {fileInfo.FullName}");
 					context.ShowError((int)HttpStatusCode.NotFound, "Not Found", "FileNotFoundException", correlationID);
 					return;
 				}
@@ -142,7 +142,7 @@ namespace net.vieapps.Services.Files
 					Global.Statistics.L2Hit200();
 				}
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Caches", $"Cached of a WebP image was found [{cacheKey} => {requestURI}]").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Caches", $"Cached of a WebP image was found [{cacheKey} => {requestURI}]");
 			}
 			else if (!attachment.IsWebP())
 			{
@@ -156,21 +156,21 @@ namespace net.vieapps.Services.Files
 				{
 					stepwatch.Restart();
 					data = await data.ConvertImageAsync("WebP", !attachment.Filename.IsEndsWith(".png"), !attachment.Filename.IsEndsWith(".png") && !context.ContainsKey("x-no-resize") && ImageExtensions.ResizeBigWebpImage, cancellationToken).ConfigureAwait(false);
-					await context.WriteLogsAsync(this.Logger, "Downloads", $"Convert to WebP image successful - Execution times: {stepwatch.GetElapsedTimes()}\r\n- Info: {requestURI} => {fileInfo.Name}\r\n- Original length: {length:###,###,###,##0} bytes\r\n- WebP length: {data.Length:###,###,###,##0} bytes").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Downloads", $"Convert to WebP image successful - Execution times: {stepwatch.GetElapsedTimes()}\r\n- Info: {requestURI} => {fileInfo.Name}\r\n- Original length: {length:###,###,###,##0} bytes\r\n- WebP length: {data.Length:###,###,###,##0} bytes");
 					context.UpdateServerTiming("ngxGenerate", stepwatch.ElapsedMilliseconds);
 					if (Handler.IsCacheImages)
-						Task.WhenAll
-						(
-							isDebugLogEnabled ? context.WriteLogsAsync(this.Logger, "Caches", $"Prepare cache of a WebP image => {requestURI}") : Task.CompletedTask,
-							attachment.PrepareCacheAsync(data, lastModified)
-						).Execute();
+					{
+						if (isDebugLogEnabled)
+							context.WriteServiceLog(this.Logger, "Caches", $"Prepare cache of a WebP image => {requestURI}");
+						attachment.PrepareCacheAsync(data, lastModified).Execute();
+					}
 				}
 				catch (Exception ex)
 				{
 					if (ex.GetType().ToString().IsContains("InvalidImageContentException"))
 					{
 						contentType = fileInfo.GetMimeType();
-						await context.WriteLogsAsync(this.Logger, "Downloads", $"Error occurred while generating WebP image  => {ex.Message}", ex).ConfigureAwait(false);
+						context.WriteServiceLog(this.Logger, "Downloads", $"Error occurred while generating WebP image  => {ex.Message}", ex);
 					}
 					else
 						throw;
@@ -202,11 +202,9 @@ namespace net.vieapps.Services.Files
 
 			// update counter & logs
 			stopwatch.Stop();
-			await Task.WhenAll
-			(
-				context.UpdateAsync(attachment, "Direct", cancellationToken),
-				isDebugLogEnabled ? context.WriteLogsAsync(this.Logger, "Downloads", $"Successfully flush a WebP image file - Execution times: {stopwatch.GetElapsedTimes()}\r\nURL: {requestURI}\r\nOriginal file-path: {attachment.GetFilePath()}\r\nInfo JSON: {attachment.ToJson()}") : Task.CompletedTask
-			).ConfigureAwait(false);
+			await context.UpdateAsync(attachment, "Direct", cancellationToken).ConfigureAwait(false);
+			if (isDebugLogEnabled)
+				context.WriteServiceLog(this.Logger, "Downloads", $"Successfully flush a WebP image file - Execution times: {stopwatch.GetElapsedTimes()}\r\nURL: {requestURI}\r\nOriginal file-path: {attachment.GetFilePath()}\r\nInfo JSON: {attachment.ToJson()}");
 		}
 	}
 }

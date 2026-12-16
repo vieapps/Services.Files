@@ -87,7 +87,7 @@ namespace net.vieapps.Services.Files
 				headers["X-Cache"] = (isInL1Cache ? "L1-" : "") + "HTTP-304";
 				context.SetResponseHeaders((int)HttpStatusCode.NotModified, eTag, lastModified, "public", correlationID, headers);
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Thumbnails", $"Response to request with status code 304 to reduce traffic [{eTag} => {requestURL}]").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Thumbnails", $"Response to request with status code 304 to reduce traffic [{eTag} => {requestURL}]");
 				return;
 			}
 
@@ -157,7 +157,7 @@ namespace net.vieapps.Services.Files
 					Global.Statistics.L2Hit200();
 				}
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Thumbnails", $"Cached of a thumbnail image was found [{eTag} => {requestURL}]").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Thumbnails", $"Cached of a thumbnail image was found [{eTag} => {requestURL}]");
 				return thumbnail;
 			}
 
@@ -178,11 +178,11 @@ namespace net.vieapps.Services.Files
 						stepwatch.Stop();
 						context.UpdateServerTiming("ngxGenerate", stepwatch.ElapsedMilliseconds);
 						if (isDebugLogEnabled)
-							await context.WriteLogsAsync(this.Logger, "Thumbnails", $"Generate a thumbnail image successful - Execution times: {stepwatch.GetElapsedTimes()}\r\n- Info: {eTag} => {requestURL}\r\n- Original length: {original.Length:###,###,##0} bytes\r\n- Thumbnail length: {thumbnail.Length:###,###,##0} bytes");
+							context.WriteServiceLog(this.Logger, "Thumbnails", $"Generate a thumbnail image successful - Execution times: {stepwatch.GetElapsedTimes()}\r\n- Info: {eTag} => {requestURL}\r\n- Original length: {original.Length:###,###,##0} bytes\r\n- Thumbnail length: {thumbnail.Length:###,###,##0} bytes");
 					}
 					catch (Exception ex)
 					{
-						await context.WriteLogsAsync(this.Logger, "Thumbnails", $"Error occurred while generating a thumbnail image\r\n- Path: {fileInfo.FullName}\r\n- URL: {requestURL}\r\n- ETag: {eTag}", ex).ConfigureAwait(false);
+						context.WriteServiceLog(this.Logger, "Thumbnails", $"Error occurred while generating a thumbnail image\r\n- Path: {fileInfo.FullName}\r\n- URL: {requestURL}\r\n- ETag: {eTag}", ex);
 						stepwatch.Restart();
 						thumbnail = await original.ConvertImageAsync(format, cancellationToken).ConfigureAwait(false);
 						context.UpdateServerTiming("ngxConvert", stepwatch.ElapsedMilliseconds);
@@ -224,7 +224,7 @@ namespace net.vieapps.Services.Files
 			}
 			catch (Exception ex)
 			{
-				await context.WriteLogsAsync(this.Logger, "Thumbnails", $"Error occurred while showing a thumbnail image\r\n- Path: {fileInfo.FullName}\r\n- URL: {requestURL}\r\n- ETag: {eTag}", ex).ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Thumbnails", $"Error occurred while showing a thumbnail image\r\n- Path: {fileInfo.FullName}\r\n- URL: {requestURL}\r\n- ETag: {eTag}", ex);
 				asReplacement = true;
 			}
 
@@ -248,11 +248,12 @@ namespace net.vieapps.Services.Files
 			}
 			stopwatch.Stop();
 			if (!asReplacement)
-				await Task.WhenAll
-				(
-					!isNoThumbnailImage ? context.UpdateAsync(attachment, "Direct", cancellationToken) : Task.CompletedTask,
-					isDebugLogEnabled ? context.WriteLogsAsync(this.Logger, "Thumbnails", $"Show a thumbnail image successful [{eTag} => {requestURL}] - Execution times: {stopwatch.GetElapsedTimes()}") : Task.CompletedTask
-				).ConfigureAwait(false);
+			{
+				if (!isNoThumbnailImage) 
+					await context.UpdateAsync(attachment, "Direct", cancellationToken).ConfigureAwait(false);
+				if (isDebugLogEnabled)
+					context.WriteServiceLog(this.Logger, "Thumbnails", $"Show a thumbnail image successful [{eTag} => {requestURL}] - Execution times: {stopwatch.GetElapsedTimes()}");
+			}
 		}
 
 		async Task ReceiveAsync(HttpContext context, CancellationToken cancellationToken)
@@ -399,21 +400,18 @@ namespace net.vieapps.Services.Files
 						}
 					}.Send();
 					if (isDebugLogEnabled)
-						await context.WriteLogsAsync(this.Logger, "Synchronizers", $"Send an inter-communicate message to sync a thumbnail image ({thumbnail.Info.GetFilePath()})").ConfigureAwait(false);
+						context.WriteServiceLog(this.Logger, "Synchronizers", $"Send an inter-communicate message to sync a thumbnail image ({thumbnail.Info.GetFilePath()})");
 				}).ConfigureAwait(false);
 
 				// response
 				stopwatch.Stop();
-				await Task.WhenAll
-				(
-					context.WriteAsync(response, Newtonsoft.Json.Formatting.None, new Dictionary<string, string>
-					{
-						["X-Node"] = Global.NodeID,
-						["X-Execution-Times"] = stopwatch.GetElapsedTimes(),
-						["X-Correlation-ID"] = context.GetCorrelationID()
-					}, cancellationToken),
-					context.WriteLogsAsync(this.Logger, "Uploads", $"{thumbnails.Count(thumbnail => thumbnail.Data != null)} thumbnail image(s) has been uploaded - Execution times: {stopwatch.GetElapsedTimes()}")
-				).ConfigureAwait(false);
+				await context.WriteAsync(response, Newtonsoft.Json.Formatting.None, new Dictionary<string, string>
+				{
+					["X-Node"] = Global.NodeID,
+					["X-Execution-Times"] = stopwatch.GetElapsedTimes(),
+					["X-Correlation-ID"] = context.GetCorrelationID()
+				}, cancellationToken).ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Uploads", $"{thumbnails.Count(thumbnail => thumbnail.Data != null)} thumbnail image(s) has been uploaded - Execution times: {stopwatch.GetElapsedTimes()}");
 			}
 			catch
 			{

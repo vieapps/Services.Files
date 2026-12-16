@@ -54,7 +54,7 @@ namespace net.vieapps.Services.Files
 
 			if (string.IsNullOrWhiteSpace(attachment.ID) || string.IsNullOrWhiteSpace(attachment.Filename))
 			{
-				await context.WriteLogsAsync(this.Logger, "Downloads", $"Invalid request segments\r\nOriginal:\r\n- {requestURI.GetRequestPathSegments().Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}\r\nNormalized:\r\n- {pathSegments.Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Downloads", $"Invalid request segments\r\nOriginal:\r\n- {requestURI.GetRequestPathSegments().Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}\r\nNormalized:\r\n- {pathSegments.Select((segment, index) => $"{index}: {segment}").Join("\r\n- ")}");
 				throw new InvalidRequestException();
 			}
 
@@ -79,7 +79,7 @@ namespace net.vieapps.Services.Files
 				context.UpdateServerTiming("ngxCache", stepwatch.ElapsedMilliseconds);
 				context.SetResponseHeaders((int)HttpStatusCode.NotModified, eTag, modifiedSince.FromHttpDateTime().ToUnixTimestamp(), "public", correlationID, headers);
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Downloads", $"Response to request with status code 304 to reduce traffic [{eTag} => {requestURI}]").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Downloads", $"Response to request with status code 304 to reduce traffic [{eTag} => {requestURI}]");
 				return;
 			}
 
@@ -93,13 +93,13 @@ namespace net.vieapps.Services.Files
 			if (!fileInfo.Exists)
 			{
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Downloads", $"Not found: [{requestURI}] => [{fileInfo.FullName}]").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Downloads", $"Not found: [{requestURI}] => [{fileInfo.FullName}]");
 				context.ShowError((int)HttpStatusCode.NotFound, "Not Found", "FileNotFoundException", correlationID);
 				return;
 			}
 
 			if (isDebugLogEnabled)
-				await context.WriteLogsAsync(this.Logger, "Downloads", $"Start flush a file => {requestURI}\r\nInfo: {attachment.ToJson()}").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Downloads", $"Start flush a file => {requestURI}\r\nInfo: {attachment.ToJson()}");
 
 			// meta headers
 			headers["X-Meta-Service"] = attachment.ServiceName;
@@ -116,11 +116,11 @@ namespace net.vieapps.Services.Files
 
 			// prepare WebP image cache
 			if (Handler.IsCacheImages && attachment.IsCacheableImage() && !attachment.IsWebP() && !await Global.Cache.ExistsAsync(attachment.GetCacheKey("webp"), cancellationToken).ConfigureAwait(false))
-				Task.WhenAll
-				(
-					isDebugLogEnabled ? context.WriteLogsAsync("Caches", $"Prepare WebP image cache => {requestURI}") : Task.CompletedTask,
-					attachment.PrepareCacheAsync(null)
-				).Execute();
+			{
+				attachment.PrepareCacheAsync(null).Execute();
+				if (isDebugLogEnabled)
+					context.WriteServiceLog("Caches", $"Prepare WebP image cache => {requestURI}");
+			}
 
 			// send request to purge cache of CDN
 			if (isBypassCacheRequested)
@@ -128,11 +128,9 @@ namespace net.vieapps.Services.Files
 
 			// update counter & logs
 			stopwatch.Stop();
-			await Task.WhenAll
-			(
-				context.UpdateAsync(attachment, attachment.IsReadable() ? "Direct" : "Download", cancellationToken),
-				isDebugLogEnabled ? context.WriteLogsAsync(this.Logger, "Downloads", $"Successfully flush a file - Execution times: {stopwatch.GetElapsedTimes()}\r\nURL: {requestURI}\r\nOriginal file-path: {attachment.GetFilePath()}\r\nInfo JSON: {attachment.ToJson()}") : Task.CompletedTask
-			).ConfigureAwait(false);
+			await context.UpdateAsync(attachment, attachment.IsReadable() ? "Direct" : "Download", cancellationToken).ConfigureAwait(false);
+			if (isDebugLogEnabled)
+				context.WriteServiceLog(this.Logger, "Downloads", $"Successfully flush a file - Execution times: {stopwatch.GetElapsedTimes()}\r\nURL: {requestURI}\r\nOriginal file-path: {attachment.GetFilePath()}\r\nInfo JSON: {attachment.ToJson()}");
 		}
 
 		async Task ReceiveAsync(HttpContext context, CancellationToken cancellationToken)
@@ -221,7 +219,7 @@ namespace net.vieapps.Services.Files
 						}
 					}.Send();
 					if (isDebugLogEnabled)
-						context.WriteLogsAsync(this.Logger, "Synchronizers", $"Send an inter-communicate message to sync an attachment file ({attachment.GetFilePath()})").Execute();
+						context.WriteServiceLog(this.Logger, "Synchronizers", $"Send an inter-communicate message to sync an attachment file ({attachment.GetFilePath()})");
 				});
 
 				// response as a single image/file
@@ -243,20 +241,17 @@ namespace net.vieapps.Services.Files
 
 				// response
 				stopwatch.Stop();
-				await Task.WhenAll
-				(
-					context.WriteAsync(response, Newtonsoft.Json.Formatting.None, new Dictionary<string, string>
-					{
-						["X-Node"] = Global.NodeID,
-						["X-Execution-Times"] = stopwatch.GetElapsedTimes(),
-						["X-Correlation-ID"] = context.GetCorrelationID()
-					}, cancellationToken),
-					context.WriteLogsAsync(this.Logger, "Uploads", $"{attachments.Count} attachment file(s) has been uploaded - Execution times: {stopwatch.GetElapsedTimes()}")
-				).ConfigureAwait(false);
+				await context.WriteAsync(response, Newtonsoft.Json.Formatting.None, new Dictionary<string, string>
+				{
+					["X-Node"] = Global.NodeID,
+					["X-Execution-Times"] = stopwatch.GetElapsedTimes(),
+					["X-Correlation-ID"] = context.GetCorrelationID()
+				}, cancellationToken).ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Uploads", $"{attachments.Count} attachment file(s) has been uploaded - Execution times: {stopwatch.GetElapsedTimes()}");
 			}
 			catch (Exception ex)
 			{
-				await context.WriteLogsAsync(this.Logger, "Uploads", $"Error occurred while receiving attachment file(s)", ex).ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Uploads", $"Error occurred while receiving attachment file(s)", ex);
 				throw;
 			}
 		}

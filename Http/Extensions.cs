@@ -133,14 +133,14 @@ namespace net.vieapps.Services.Files
 				{
 					fileInfo.CopyTo(destination, true);
 					if (Global.IsDebugLogEnabled)
-						Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Synchronizers", $"Successfully copy a file [{source} => {destination}]");
+						Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Synchronizers", $"Successfully copy a file [{source} => {destination}]");
 				}
 				catch (Exception ex)
 				{
-					Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Synchronizers", $"Error occurred while copying a file\r\nFile: {source} => {destination}\r\nError: {ex.Message}", ex, Global.ServiceName, LogLevel.Error);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Synchronizers", $"Error occurred while copying a file\r\nFile: {source} => {destination}\r\nError: {ex.Message}", ex, Global.ServiceName, LogLevel.Error);
 				}
 			else if (Global.IsDebugLogEnabled)
-				Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Synchronizers", $"Cannot copy a doesn't existing file of a legacy system [{source}]");
+				Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Synchronizers", $"Cannot copy a doesn't existing file of a legacy system [{source}]");
 
 			return attachment;
 		}
@@ -153,11 +153,11 @@ namespace net.vieapps.Services.Files
 				{
 					fileInfo.Delete();
 					if (Global.IsDebugLogEnabled)
-						Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Uploads", $"Successfully delete a file [{fileInfo.FullName}]");
+						Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Uploads", $"Successfully delete a file [{fileInfo.FullName}]");
 				}
 				catch (Exception ex)
 				{
-					Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Uploads", $"Error occurred while deleting a file => {ex.Message}", ex, Global.ServiceName, LogLevel.Error);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Uploads", $"Error occurred while deleting a file => {ex.Message}", ex, Global.ServiceName, LogLevel.Error);
 				}
 			return attachment;
 		}
@@ -174,11 +174,11 @@ namespace net.vieapps.Services.Files
 						attachment.MoveFileIntoTrash(logger, objectName);
 					fileInfo.MoveTo(destination);
 					if (Global.IsDebugLogEnabled)
-						Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Uploads", $"Successfully move a file [{source} => {destination}]", null, Global.ServiceName, LogLevel.Debug, correlationID);
+						Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Uploads", $"Successfully move a file [{source} => {destination}]", null, Global.ServiceName, LogLevel.Debug, correlationID);
 				}
 				catch (Exception ex)
 				{
-					Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Uploads", $"Error occurred while moving a file\r\nFile: {source} => {destination}\r\nError: {ex.Message}", ex, Global.ServiceName, LogLevel.Error, correlationID);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Uploads", $"Error occurred while moving a file\r\nFile: {source} => {destination}\r\nError: {ex.Message}", ex, Global.ServiceName, LogLevel.Error, correlationID);
 				}
 			return attachment;
 		}
@@ -205,11 +205,11 @@ namespace net.vieapps.Services.Files
 					fileInfo.MoveTo(destination);
 					File.SetLastAccessTime(destination, DateTime.Now);
 					if (Global.IsDebugLogEnabled)
-						Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Uploads", $"Successfully move a file into trash [{source} => {destination}]", null, Global.ServiceName, LogLevel.Debug, correlationID);
+						Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Uploads", $"Successfully move a file into trash [{source} => {destination}]", null, Global.ServiceName, LogLevel.Debug, correlationID);
 				}
 				catch (Exception ex)
 				{
-					Global.WriteLogs(logger ?? Global.Logger, objectName ?? "Uploads", $"Error occurred while moving a file into trash\r\nFile: {source} => {destination}\r\nError: {ex.Message}", ex, Global.ServiceName, LogLevel.Error, correlationID);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Uploads", $"Error occurred while moving a file into trash\r\nFile: {source} => {destination}\r\nError: {ex.Message}", ex, Global.ServiceName, LogLevel.Error, correlationID);
 					if (deleteOnUnsucces)
 						return attachment.DeleteFile(false, logger, objectName);
 				}

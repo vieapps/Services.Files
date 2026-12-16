@@ -46,7 +46,7 @@ namespace net.vieapps.Services.Files
 			{
 				context.SetResponseHeaders((int)HttpStatusCode.NotModified, eTag, modifiedSince.FromHttpDateTime().ToUnixTimestamp(), "public", correlationID, new Dictionary<string, string> { ["X-Node"] = Global.NodeID });
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Downloads", $"Response to request with status code 304 to reduce traffic ({requestURI})").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Downloads", $"Response to request with status code 304 to reduce traffic ({requestURI})");
 				return;
 			}
 
@@ -69,7 +69,7 @@ namespace net.vieapps.Services.Files
 			context.SendSessionState(attachment.SystemID);
 			context.UpdateServerTiming("ngxPrepare", stopwatch.ElapsedMilliseconds);
 			if (isDebugLogEnabled)
-				await context.WriteLogsAsync(this.Logger, "Downloads", $"Start to download a file ({pathSegments.Join(" / ")})").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Downloads", $"Start to download a file ({pathSegments.Join(" / ")})");
 
 			var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 			{
@@ -86,11 +86,9 @@ namespace net.vieapps.Services.Files
 				attachment.SendPurgeCacheRequest(requestURI);
 
 			// update counter & logs
-			await Task.WhenAll
-			(
-				context.UpdateAsync(attachment, "Download", cancellationToken),
-				isDebugLogEnabled ? context.WriteLogsAsync(this.Logger, "Downloads", $"Successfully flush a file (as download) [{requestURI} => {fileInfo.FullName}]") : Task.CompletedTask
-			).ConfigureAwait(false);
+			await context.UpdateAsync(attachment, "Download", cancellationToken).ConfigureAwait(false);
+			if (isDebugLogEnabled)
+				context.WriteServiceLog(this.Logger, "Downloads", $"Successfully flush a file (as download) [{requestURI} => {fileInfo.FullName}]");
 		}
 	}
 }

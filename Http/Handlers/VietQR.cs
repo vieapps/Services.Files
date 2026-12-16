@@ -41,11 +41,11 @@ namespace net.vieapps.Services.Files
 				data = await data.ConvertImageAsync("WebP", cancellationToken).ConfigureAwait(false);
 				stopwatch.Stop();
 				if (context.IsDebugLogEnabled())
-					await Global.WriteLogsAsync(this.Logger, "QRCodes", $"Generate VietQR successful - Execution times: {stopwatch.GetElapsedTimes()}").ConfigureAwait(false);
+					Global.WriteServiceLog(this.Logger, "QRCodes", $"Generate VietQR successful - Execution times: {stopwatch.GetElapsedTimes()}");
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(this.Logger, "QRCodes", $"Error occurred while generating the VietQR: {ex.Message}", ex).ConfigureAwait(false);
+				Global.WriteServiceLog(this.Logger, "QRCodes", $"Error occurred while generating the VietQR: {ex.Message}", ex);
 				data = await ex.GenerateImageAsync(540, 540, "WebP", cancellationToken).ConfigureAwait(false);
 				cacheControl = "private, no-store, no-cache";
 			}

@@ -45,7 +45,7 @@ namespace net.vieapps.Services.Files
 				catch (Exception ex)
 				{
 					if (isDebugLogEnabled)
-						await context.WriteLogsAsync(this.Logger, "Avatars", $"Error occurred while parsing filename [{fileName}] => {ex.Message}", ex).ConfigureAwait(false);
+						context.WriteServiceLog(this.Logger, "Avatars", $"Error occurred while parsing filename [{fileName}] => {ex.Message}", ex);
 					fileName = null;
 				}
 
@@ -56,14 +56,14 @@ namespace net.vieapps.Services.Files
 				if (!fileInfo.Exists)
 				{
 					if (isDebugLogEnabled)
-						await context.WriteLogsAsync(this.Logger, "Avatars", $"The file is not existed ({fileInfo.FullName}, then use the default avatar)").ConfigureAwait(false);
+						context.WriteServiceLog(this.Logger, "Avatars", $"The file is not existed ({fileInfo.FullName}, then use the default avatar)");
 					fileInfo = new FileInfo(Handler.DefaultUserAvatarFilePath);
 				}
 			}
 			catch (Exception ex)
 			{
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Avatars", $"Error occurred while combine file-path ({Handler.UserAvatarFilesPath} - {fileName}) => {ex.Message}", ex).ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Avatars", $"Error occurred while combine file-path ({Handler.UserAvatarFilesPath} - {fileName}) => {ex.Message}", ex);
 				fileInfo = new FileInfo(Handler.DefaultUserAvatarFilePath);
 			}
 
@@ -76,14 +76,14 @@ namespace net.vieapps.Services.Files
 			{
 				context.SetResponseHeaders((int)HttpStatusCode.NotModified, eTag, 0, "public", correlationID);
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync(this.Logger, "Avatars", $"Response to request with status code 304 to reduce traffic ({requestUri})").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Avatars", $"Response to request with status code 304 to reduce traffic ({requestUri})");
 				return;
 			}
 
 			// response
 			await context.SendFileAsync(fileInfo, null, eTag, new Dictionary<string, string> { ["X-Node"] = Global.NodeID }, correlationID, cancellationToken).ConfigureAwait(false);
 			if (isDebugLogEnabled)
-				await context.WriteLogsAsync(this.Logger, "Avatars", $"Successfully show an avatar image [{requestUri} => {fileInfo.FullName} - {fileInfo.Length:###,##0} bytes]").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Avatars", $"Successfully show an avatar image [{requestUri} => {fileInfo.FullName} - {fileInfo.Length:###,##0} bytes]");
 		}
 
 		async Task ReceiveAsync(HttpContext context, CancellationToken cancellationToken)
@@ -109,7 +109,7 @@ namespace net.vieapps.Services.Files
 				content = await content.ConvertImageAsync("WebP", cancellationToken).ConfigureAwait(false);
 				if (content.Length > limitSize * 1024)
 				{
-					await context.WriteLogsAsync(this.Logger, "Uploads", $"Limit size exceeded (base64) - Max allowed size: ${limitSize * 1024:###,###,###,##0} bytes - Actual size: ${content.Length:###,###,###,##0} bytes").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Uploads", $"Limit size exceeded (base64) - Max allowed size: ${limitSize * 1024:###,###,###,##0} bytes - Actual size: ${content.Length:###,###,###,##0} bytes");
 					context.SetResponseHeaders((int)HttpStatusCode.RequestEntityTooLarge, null, 0, "private", null);
 					return;
 				}
@@ -125,7 +125,7 @@ namespace net.vieapps.Services.Files
 
 				if (file.Length > limitSize * 1024)
 				{
-					await context.WriteLogsAsync(this.Logger, "Uploads", $"Limit size exceeded (file) - Max allowed size: ${limitSize * 1024:###,###,###,##0} bytes - Actual size: ${file.Length:###,###,###,##0} bytes").ConfigureAwait(false);
+					context.WriteServiceLog(this.Logger, "Uploads", $"Limit size exceeded (file) - Max allowed size: ${limitSize * 1024:###,###,###,##0} bytes - Actual size: ${file.Length:###,###,###,##0} bytes");
 					context.SetResponseHeaders((int)HttpStatusCode.RequestEntityTooLarge, null, 0, "private", null);
 					return;
 				}
@@ -160,7 +160,7 @@ namespace net.vieapps.Services.Files
 				}
 			}.Send();
 			if (isDebugLogEnabled)
-				await context.WriteLogsAsync(this.Logger, "Synchronizers", $"Send an inter-communicate message to sync an avatar image ({filename})").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Synchronizers", $"Send an inter-communicate message to sync an avatar image ({filename})");
 
 			// response
 			var profile = await context.CallServiceAsync(new RequestInfo(context.GetSession(), "Users", "Profile", "GET"), cancellationToken, this.Logger, "Avatars").ConfigureAwait(false);
@@ -169,7 +169,7 @@ namespace net.vieapps.Services.Files
 				{ "URI", $"{context.GetHostUrl()}/avatars/{$"{UtilityService.GetRandomNumber()}|{filename}".Encrypt(Global.EncryptionKey).ToBase64Url(true)}/{DateTime.Now:HHmmssfff}/{profile.Get("Name", "vieapps-ngx").GetANSIUri()}.webp" }
 			}, Newtonsoft.Json.Formatting.None, cancellationToken).ConfigureAwait(false);
 			if (isDebugLogEnabled)
-				await context.WriteLogsAsync(this.Logger, "Uploads", $"New avatar of {profile.Get<string>("Name")} ({profile.Get<string>("ID")}) has been uploaded ({content.Length:###,##0} bytes)").ConfigureAwait(false);
+				context.WriteServiceLog(this.Logger, "Uploads", $"New avatar of {profile.Get<string>("Name")} ({profile.Get<string>("ID")}) has been uploaded ({content.Length:###,##0} bytes)");
 		}
 	}
 }
