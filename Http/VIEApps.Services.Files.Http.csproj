@@ -4,7 +4,7 @@
 		<TargetFrameworks>net11.0</TargetFrameworks>
 		<Features>$(Features);runtime-async=on</Features>
 		<WarningLevel>3</WarningLevel>
-		<NoWarn>1573,1591,IDE0054,CA1416,CA1822,NU1605,NU1902,NU1903</NoWarn>
+		<NoWarn>1573,1591,IDE0054,CA1416,CA1822,CS9113,NU1605,NU1902,NU1903</NoWarn>
 		<OutputType>Exe</OutputType>
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
@@ -30,9 +30,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="VIEApps.Components.Utility.AssemblyLoader" Version="10.11.2612.2" />
-		<PackageReference Include="VIEApps.Components.Utility.Image" Version="10.11.2612.2" />
-		<PackageReference Include="VIEApps.Services.Base.Http" Version="10.11.2612.2" />
+		<PackageReference Include="VIEApps.Components.Utility.AssemblyLoader" Version="10.11.2612.3" />
+		<PackageReference Include="VIEApps.Components.Utility.Image" Version="10.11.2612.3" />
+		<PackageReference Include="VIEApps.Services.Base.Http" Version="10.11.2612.3" />
 	</ItemGroup>
 
 </Project>

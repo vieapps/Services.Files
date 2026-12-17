@@ -22,7 +22,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="VIEApps.Services.Base" Version="10.11.2612.2" />
+		<PackageReference Include="VIEApps.Services.Base" Version="10.11.2612.3" />
 	</ItemGroup>
 
 </Project>

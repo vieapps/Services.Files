@@ -21,7 +21,7 @@ using net.vieapps.Components.Utility;
 
 namespace net.vieapps.Services.Files
 {
-	public class Handler
+	public class Handler(RequestDelegate _)
 	{
 
 		#region Properties
@@ -85,8 +85,6 @@ namespace net.vieapps.Services.Files
 			{ "thumbnailbigwebps", typeof(ThumbnailHandler) }
 		};
 		#endregion
-
-		public Handler(RequestDelegate _) { }
 
 		internal static void PrepareHanlders()
 		{
@@ -155,7 +153,7 @@ namespace net.vieapps.Services.Files
 			context.SetItem("PipelineStopwatch", Stopwatch.StartNew());
 
 			if (Global.IsVisitLogEnabled)
-				await context.WriteVisitStartingLogAsync().ConfigureAwait(false);
+				context.WriteVisitStartingLog();
 
 			var requestPath = context.GetRequestPathSegments(true).First();
 
@@ -181,7 +179,7 @@ namespace net.vieapps.Services.Files
 
 			Global.Statistics.DecreaseRequest();
 			if (Global.IsVisitLogEnabled)
-				await context.WriteVisitFinishingLogAsync().ConfigureAwait(false);
+				context.WriteVisitFinishingLog();
 		}
 
 		async Task HandleRequestAsync(HttpContext context)
