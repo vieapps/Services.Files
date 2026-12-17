@@ -152,6 +152,10 @@ namespace net.vieapps.Services.Files
 			if (string.IsNullOrWhiteSpace(objectID) && !segment.IsEquals("temp.file"))
 				throw new InvalidRequestException("Invalid object identity");
 
+			var attachmentID = context.GetParameter("x-attachment-id");
+			if (!string.IsNullOrWhiteSpace(attachmentID) && !attachmentID.IsValidUUID())
+				throw new InvalidRequestException("Invalid attachment identity");
+
 			// check permissions
 			var gotRights = segment.IsEquals("temp.file")
 				? isTemporary && (!string.IsNullOrWhiteSpace(serviceName) || (!string.IsNullOrWhiteSpace(systemID) && systemID.IsValidUUID()))
@@ -195,7 +199,7 @@ namespace net.vieapps.Services.Files
 					throw exception;
 
 				// move files from temporary directory to official directory
-				attachments.Where(attachment => !attachment.IsTemporary).ForEach(attachment => attachment.PrepareDirectories().MoveFile(this.Logger, "Uploads"));
+				attachments.Where(attachment => !attachment.IsTemporary).ForEach(attachment => attachment.PrepareDirectories().MoveFile(this.Logger, "Uploads", context.GetCorrelationID(), true));
 
 				// update cache
 				if (Handler.IsCacheImages)
@@ -374,7 +378,7 @@ namespace net.vieapps.Services.Files
 				// update attachment info
 				attachments.Add(attachment);
 			}
-			while (section == null);
+			while (section != null);
 
 			// return info of all uploaded files
 			return attachments;

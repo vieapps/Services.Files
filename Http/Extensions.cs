@@ -68,8 +68,15 @@ namespace net.vieapps.Services.Files
 			return attachment;
 		}
 
+		/// <summary>
+		/// Gets the name of a file without any directory information (to prevent path traversal)
+		/// </summary>
+		public static string GetSafeFilename(this string filename)
+			=> string.IsNullOrWhiteSpace(filename) ? filename : Path.GetFileName(filename.Replace('\\', '/'));
+
 		public static AttachmentInfo Normalize(this AttachmentInfo attachment)
 		{
+			attachment.Filename = attachment.Filename.GetSafeFilename();
 			if (!string.IsNullOrWhiteSpace(attachment.Filename) && attachment.Filename.Length > 200)
 			{
 				var fileInfo = new FileInfo(attachment.Filename);
@@ -102,7 +109,7 @@ namespace net.vieapps.Services.Files
 		}
 
 		public static Task WriteAsync(this HttpContext context, JToken json, Newtonsoft.Json.Formatting format, Dictionary<string, string> headers, CancellationToken cancellationToken)
-			=> context.WriteAsync(json.ToBytes(format), "application/json", new Dictionary<string, string>(headers ?? []) { ["Cache-Control"] = context.GetHttpCacheControl(true) }, cancellationToken);
+			=> context.WriteAsync(json.ToBytes(format), "application/json", new(headers ?? []) { ["Cache-Control"] = context.GetHttpCacheControl(true) }, cancellationToken);
 
 		public static Task WriteAsync(this HttpContext context, JToken json, Newtonsoft.Json.Formatting format, CancellationToken cancellationToken)
 			=> context.WriteAsync(json, format, null, cancellationToken);

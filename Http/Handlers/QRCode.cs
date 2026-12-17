@@ -40,6 +40,7 @@ namespace net.vieapps.Services.Files
 						throw new InvalidRequestException();
 				}
 				size = (query.TryGetValue("s", out var svalue) ? svalue : "300").CastAs<int>();
+				size = Math.Min(Math.Max(size, 50), 2048);
 				if (!query.TryGetValue("ecl", out var ecLevel))
 					ecLevel = "M";
 				if (!query.TryGetValue("i", out var image))

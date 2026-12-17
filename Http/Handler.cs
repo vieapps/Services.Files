@@ -151,35 +151,38 @@ namespace net.vieapps.Services.Files
 			// prepare
 			Global.Statistics.IncreaseRequest();
 			context.SetItem("PipelineStopwatch", Stopwatch.StartNew());
-
 			if (Global.IsVisitLogEnabled)
 				context.WriteVisitStartingLog();
+			try
+			{
+				var requestPath = context.GetRequestPathSegments(true).First();
 
-			var requestPath = context.GetRequestPathSegments(true).First();
+				// request to favicon.ico file
+				if (requestPath.IsEquals("favicon.ico"))
+					await context.ProcessFavouritesIconFileRequestAsync().ConfigureAwait(false);
 
-			// request to favicon.ico file
-			if (requestPath.IsEquals("favicon.ico"))
-				await context.ProcessFavouritesIconFileRequestAsync().ConfigureAwait(false);
+				// request to robots.txt file
+				else if (requestPath.Equals("robots.txt"))
+					await context.WriteAsync("User-agent: *\r\nDisallow: /File.ashx/\r\nDisallow: /Download.ashx/\r\nDisallow: /Thumbnails.ashx/\r\nDisallow: /Captcha.ashx/\r\nDisallow: /captchas/\r\nDisallow: /qrcodes/\r\nDisallow: /vietqrs/", "text/plain", null, 0, "public", TimeSpan.Zero, null, Global.CancellationToken).ConfigureAwait(false);
 
-			// request to robots.txt file
-			else if (requestPath.Equals("robots.txt"))
-				await context.WriteAsync("User-agent: *\r\nDisallow: /File.ashx/\r\nDisallow: /Download.ashx/\r\nDisallow: /Thumbnails.ashx/\r\nDisallow: /Captcha.ashx/\r\nDisallow: /captchas/\r\nDisallow: /qrcodes/\r\nDisallow: /vietqrs/", "text/plain", null, 0, "public", TimeSpan.Zero, null, Global.CancellationToken).ConfigureAwait(false);
+				// request to static segments
+				else if (Global.StaticSegments.Contains(requestPath))
+					await context.ProcessStaticFileRequestAsync().ConfigureAwait(false);
 
-			// request to static segments
-			else if (Global.StaticSegments.Contains(requestPath))
-				await context.ProcessStaticFileRequestAsync().ConfigureAwait(false);
+				// request to prepare cache of an image
+				else if (requestPath.IsStartsWith("prepare") || requestPath.IsStartsWith("preload"))
+					await this.PrepareCacheAsync(context).ConfigureAwait(false);
 
-			// request to prepare cache of an image
-			else if (requestPath.IsStartsWith("prepare") || requestPath.IsStartsWith("preload"))
-				await this.PrepareCacheAsync(context).ConfigureAwait(false);
-
-			// handle the request to files
-			else
-				await this.HandleRequestAsync(context).ConfigureAwait(false);
-
-			Global.Statistics.DecreaseRequest();
-			if (Global.IsVisitLogEnabled)
-				context.WriteVisitFinishingLog();
+				// handle the request to files
+				else
+					await this.HandleRequestAsync(context).ConfigureAwait(false);
+			}
+			finally
+			{
+				Global.Statistics.DecreaseRequest();
+				if (Global.IsVisitLogEnabled)
+					context.WriteVisitFinishingLog();
+			}
 		}
 
 		async Task HandleRequestAsync(HttpContext context)
@@ -294,7 +297,7 @@ namespace net.vieapps.Services.Files
 				(sender, arguments) =>
 				{
 					onOutgoingConnectionEstablished?.ForEach(action => action.Invoke(sender, arguments));
-					Global.RegisterServiceAsync().Execute();
+					Global.RegisterService();
 				},
 				waitingTimes,
 				exception => Global.Logger.LogError($"Cannot connect to API Gateway Router in a period of times => {exception.Message}", exception),
@@ -471,7 +474,7 @@ namespace net.vieapps.Services.Files
 		static Task ProcessAPIGatewayCommunicateMessageAsync(CommunicateMessage message)
 		{
 			if (message.Type.IsEquals("Service#RequestInfo"))
-				Global.SendServiceInfoAsync("Communicates");
+				Global.SendServiceInfo("Communicates");
 
 			else if (message.Type.IsEquals("Monitor#Enable") || message.Type.IsEquals("Monitor#Start"))
 			{

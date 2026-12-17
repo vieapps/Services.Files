@@ -48,7 +48,7 @@ namespace net.vieapps.Services.Files
 			if (!isNoThumbnailImage && !Int32.TryParse(pathSegments.Length > 4 ? pathSegments[4] : "", out var theight) && theight > 0)
 				height = theight;
 			var identifier = !isNoThumbnailImage && pathSegments.Length > 5 && pathSegments[5].IsValidUUID() ? pathSegments[5].ToLower() : "";
-			if (!isNoThumbnailImage && !Int32.TryParse(pathSegments.Length > 6 ? pathSegments[6] : "", out var tindex) && tindex > 0 && tindex < 7)
+			if (!isNoThumbnailImage && Int32.TryParse(pathSegments.Length > 6 ? pathSegments[6] : "", out var tindex) && tindex > 0 && tindex < 7)
 				index = tindex;
 			var asBig = !handlerName.IsStartsWith("thumbnailsmall");
 			var format = handlerName.IsEndsWith("webps") || (isNoThumbnailImage && Handler.NoThumbnailImageFilePath.IsEndsWith(".webp"))
@@ -98,7 +98,7 @@ namespace net.vieapps.Services.Files
 				ServiceName = serviceName,
 				SystemID = systemID,
 				ObjectID = identifier,
-				Filename = isThumbnail ? $"{identifier}{(index > 0 ? $"-{index}" : "")}.jpg" : pathSegments.Length > 6 ? pathSegments[6].UrlDecode() : "",
+				Filename = isThumbnail ? $"{identifier}{(index > 0 ? $"-{index}" : "")}.jpg" : pathSegments.Length > 6 ? pathSegments[6].UrlDecode().GetSafeFilename() : "",
 				IsThumbnail = isThumbnail,
 				IsTemporary = false
 			};
@@ -268,8 +268,12 @@ namespace net.vieapps.Services.Files
 			var isTemporary = "true".IsEquals(context.GetParameter("x-temporary"));
 			var isDebugLogEnabled = Global.IsDebugLogEnabled || context.ContainsKey("x-logs");
 
-			if (string.IsNullOrWhiteSpace(objectID))
+			if (string.IsNullOrWhiteSpace(objectID) || !objectID.IsValidUUID())
 				throw new InvalidRequestException("Invalid object identity");
+
+			var attachmentID = context.GetParameter("x-attachment-id");
+			if (!string.IsNullOrWhiteSpace(attachmentID) && !attachmentID.IsValidUUID())
+				throw new InvalidRequestException("Invalid attachment identity");
 
 			// check permissions
 			var gotRights = isTemporary
@@ -327,7 +331,7 @@ namespace net.vieapps.Services.Files
 						{
 							using var thumbnailStream = file.OpenReadStream();
 							var thumbnailData = new byte[file.Length];
-							await thumbnailStream.ReadAsync(thumbnailData, cancellationToken).ConfigureAwait(false);
+							await thumbnailStream.ReadExactlyAsync(thumbnailData, cancellationToken).ConfigureAwait(false);
 							thumbnails[index] = (file.ContentType.IsThumbnail() ? thumbnailData : await thumbnailData.ConvertImageAsync("Jpeg", cancellationToken).ConfigureAwait(false), new AttachmentInfo());
 						}
 						catch { }
@@ -372,7 +376,7 @@ namespace net.vieapps.Services.Files
 				}, true, false).ConfigureAwait(false);
 
 				// move files from temporary directory to official directory
-				thumbnails.Where(thumbnail => thumbnail.Data != null).ForEach(thumbnail => thumbnail.Info.PrepareDirectories().MoveFile(this.Logger, "Uploads", context.GetCorrelationID()));
+				thumbnails.Where(thumbnail => thumbnail.Data != null).ForEach(thumbnail => thumbnail.Info.PrepareDirectories().MoveFile(this.Logger, "Uploads", context.GetCorrelationID(), true));
 
 				// update cache
 				if (Handler.IsCacheThumbnails)

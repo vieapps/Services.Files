@@ -48,6 +48,7 @@ namespace net.vieapps.Services.Files
 						context.WriteServiceLog(this.Logger, "Avatars", $"Error occurred while parsing filename [{fileName}] => {ex.Message}", ex);
 					fileName = null;
 				}
+			fileName = fileName.GetSafeFilename();
 
 			FileInfo fileInfo;
 			try
@@ -81,7 +82,7 @@ namespace net.vieapps.Services.Files
 			}
 
 			// response
-			await context.SendFileAsync(fileInfo, null, eTag, new Dictionary<string, string> { ["X-Node"] = Global.NodeID }, correlationID, cancellationToken).ConfigureAwait(false);
+			await context.SendFileAsync(fileInfo, null, eTag, new() { ["X-Node"] = Global.NodeID }, correlationID, cancellationToken).ConfigureAwait(false);
 			if (isDebugLogEnabled)
 				context.WriteServiceLog(this.Logger, "Avatars", $"Successfully show an avatar image [{requestUri} => {fileInfo.FullName} - {fileInfo.Length:###,##0} bytes]");
 		}
@@ -132,7 +133,7 @@ namespace net.vieapps.Services.Files
 
 				using var stream = file.OpenReadStream();
 				content = new byte[file.Length];
-				await stream.ReadAsync(content, cancellationToken).ConfigureAwait(false);
+				await stream.ReadExactlyAsync(content, cancellationToken).ConfigureAwait(false);
 				content = await content.ConvertImageAsync("WebP", cancellationToken).ConfigureAwait(false);
 			}
 
