@@ -148,14 +148,15 @@ namespace net.vieapps.Services.Files
 
 		async Task ProcessRequestAsync(HttpContext context)
 		{
-			// prepare
-			Global.Statistics.IncreaseRequest();
-			context.SetItem("PipelineStopwatch", Stopwatch.StartNew());
-			if (Global.IsVisitLogEnabled)
-				context.WriteVisitStartingLog();
 			try
 			{
+				// prepare
+				Global.Statistics.IncreaseRequest();
+				context.SetItem("PipelineStopwatch", Stopwatch.StartNew());
+
 				var requestPath = context.GetRequestPathSegments(true).First();
+				if (Global.IsVisitLogEnabled)
+					context.WriteVisitStartingLog();
 
 				// request to favicon.ico file
 				if (requestPath.IsEquals("favicon.ico"))
@@ -176,6 +177,10 @@ namespace net.vieapps.Services.Files
 				// handle the request to files
 				else
 					await this.HandleRequestAsync(context).ConfigureAwait(false);
+			}
+			catch (Exception)
+			{
+				throw;
 			}
 			finally
 			{
